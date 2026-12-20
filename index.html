@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Camera Bubble</title>
+<style>
+  :root{font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:#e9ecf2;background:#0d1117;--panel:#171d26;--line:#2c3543;--text:#e9ecf2;--muted:#aab3c2;--accent:#a6d7ff;--accent-text:#122b40;--bubble-border:#ffffff;--bubble-width:3px}
+  *{box-sizing:border-box}body{margin:0;min-height:100vh}button,input,select{font:inherit}button{cursor:pointer}button:disabled,select:disabled{cursor:not-allowed;opacity:.5}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+  .shell{max-width:990px;margin:auto;padding:38px 30px 28px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:30px}
+  .brand{display:flex;gap:13px;align-items:center}.logo{width:44px;height:44px;border:2px solid #a6d7ff;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 18px #a6d7ff21}.logo svg{width:24px}
+  h1{font-size:24px;line-height:1.2;margin:0;font-weight:650;letter-spacing:-.5px}header p{color:var(--muted);font-size:14px;margin:4px 0 0}
+  .status{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;padding:7px 12px;font-size:14px;color:var(--muted);white-space:nowrap}.dot{width:8px;height:8px;border-radius:99px;background:#7a8697}.status[data-state=live] .dot{background:#67dc99;box-shadow:0 0 12px #67dc99a0}.status[data-state=error] .dot{background:#ff9b8f}.status[data-state=opening] .dot{background:#f3c76d}
+  .layout{display:grid;grid-template-columns:1.12fr .95fr;gap:22px;align-items:stretch}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;min-width:0}
+  .preview-title{display:flex;align-items:center;justify-content:space-between;gap:12px}h2{font-size:18px;margin:0;font-weight:620;letter-spacing:-.25px}
+  .canvas{position:relative;display:grid;place-items:center;min-height:330px;margin:20px 0 16px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at 50% 45%,#222e3a,#10151c 72%);overflow:hidden}
+  .canvas:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);background-size:28px 28px;pointer-events:none}
+  .camera-circle{position:relative;aspect-ratio:1;width:min(76%,245px);border:var(--bubble-width) solid var(--bubble-border);border-radius:50%;overflow:hidden;background:#1e2834;display:grid;place-items:center;box-shadow:0 10px 30px #0005}
+  .camera-circle video{position:absolute;width:100%;height:100%;object-fit:cover;display:none}.camera-circle[data-live=true] video{display:block}.camera-circle[data-live=true] .placeholder{display:none}
+  .placeholder{display:grid;place-items:center;gap:8px;color:#b8c1cc;font-size:14px;text-align:center}.placeholder svg{width:42px;opacity:.8}
+  .preview-note{font-size:14px;color:var(--muted);margin:0}
+  .field{margin-top:22px}.field label,.field-head label{font-weight:550;display:block;font-size:15px;margin-bottom:8px}.field-head{display:flex;align-items:center;justify-content:space-between}.value{color:var(--muted);font-size:14px}
+  select{width:100%;border:1px solid var(--line);border-radius:9px;background:#0f141c;color:var(--text);padding:12px;min-height:48px}
+  .color-row{display:flex;align-items:center;gap:12px}.swatches{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.swatch{border:1px solid #ffffff30;width:28px;height:28px;border-radius:50%;background:var(--color);padding:0}.swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:3px}.color-picker{width:46px;height:34px;border:1px solid var(--line);border-radius:8px;background:#0f141c;padding:3px;cursor:pointer}
+  input[type=range]{width:100%;accent-color:var(--accent);margin:7px 0 0}
+  .checkrow{display:flex;gap:12px;margin-top:20px;align-items:flex-start}.checkrow input{margin-top:4px;width:18px;height:18px;accent-color:var(--accent);flex:none}.checkrow strong{display:block;font-size:15px;font-weight:550}.checkrow small{display:block;font-size:13px;color:var(--muted)}
+  .launch{margin-top:24px;width:100%;border:0;min-height:50px;background:var(--accent);color:var(--accent-text);font-weight:650;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:10px}.launch[data-live=true]{background:#2d394a;color:#fff;outline:1px solid #536174}.launch svg{width:20px;height:20px}.hint{font-size:13px;color:var(--muted);margin:10px 0 0}
+  .message{padding:11px 13px;border-radius:10px;margin-top:14px;background:#223042;color:#d6e7ff;font-size:14px;overflow-wrap:anywhere}.message[data-tone=error]{background:#3a262b;color:#ffd2cf}.message[hidden]{display:none}
+  .howto{margin:22px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.step{border-top:1px solid var(--line);padding:13px 1px 0;color:var(--muted);font-size:14px}.step strong{display:block;color:var(--text);font-weight:600;font-size:15px;margin-bottom:4px}
+  footer{color:#8994a4;font-size:13px;margin-top:25px;display:flex;gap:15px;justify-content:space-between;flex-wrap:wrap}
+  @media(max-width:720px){.shell{padding:23px 16px}.layout{grid-template-columns:1fr}.panel{padding:19px}.canvas{min-height:275px}.howto{grid-template-columns:1fr;gap:7px}header{align-items:flex-start}.brand h1{font-size:21px}header p{font-size:13px}.status{font-size:12px}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header>
+    <div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/></svg></div><div><h1>Camera Bubble</h1><p>Floating webcam for presentations</p></div></div>
+    <div class="status" id="status" data-state="idle" role="status"><span class="dot"></span><span id="statusText">Camera off</span></div>
+  </header>
+  <div class="layout">
+    <section class="panel" aria-label="Preview">
+      <div class="preview-title"><h2>Camera preview</h2></div>
+      <div class="canvas">
+        <div class="camera-circle" id="previewCircle" data-live="false">
+          <video id="preview" autoplay playsinline muted></video>
+          <div class="placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10 6-3v10l-6-3"/></svg><span>Camera off</span></div>
+        </div>
+      </div>
+      <p class="preview-note">Your camera appears in a separate floating window. Drag that window to another monitor and resize it with its edges.</p>
+    </section>
+    <section class="panel" aria-label="Overlay controls">
+      <h2>Overlay settings</h2>
+      <div class="field">
+        <label for="camera">Webcam</label>
+        <select id="camera"><option value="">System default camera</option></select>
+      </div>
+      <div class="field">
+        <label for="borderColor">Border color</label>
+        <div class="color-row">
+          <div class="swatches" id="swatches" aria-label="Preset border colors">
+            <button type="button" class="swatch" style="--color:#ffffff" data-color="#ffffff" aria-label="White border" aria-pressed="true"></button>
+            <button type="button" class="swatch" style="--color:#101010" data-color="#101010" aria-label="Black border" aria-pressed="false"></button>
+            <button type="button" class="swatch" style="--color:#a6d7ff" data-color="#a6d7ff" aria-label="Blue border" aria-pressed="false"></button>
+            <button type="button" class="swatch" style="--color:#f4c36a" data-color="#f4c36a" aria-label="Gold border" aria-pressed="false"></button>
+          </div>
+          <input class="color-picker" id="borderColor" type="color" value="#ffffff" aria-label="Custom border color">
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="borderWidth">Border thickness</label><span class="value" id="borderValue">3 px</span></div>
+        <input type="range" min="0" max="12" value="3" step="1" id="borderWidth">
+      </div>
+      <label class="checkrow"><input type="checkbox" id="lock"><span><strong>Lock floating controls</strong><small>Hide the hover controls. Browser move and resize remain available.</small></span></label>
+      <button class="launch" id="launch" type="button" data-live="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="16" cy="14" r="3"/></svg><span id="launchText">Launch overlay</span></button>
+      <p class="hint">For the first launch, allow camera access when prompted. No microphone access is requested.</p>
+      <div class="message" id="message" data-tone="info" role="alert" hidden></div>
+    </section>
+  </div>
+  <div class="howto" aria-label="How to use">
+    <div class="step"><strong>1. Launch overlay</strong>Allow the camera when your browser asks.</div>
+    <div class="step"><strong>2. Position your bubble</strong>Move it to the monitor you're presenting.</div>
+    <div class="step"><strong>3. Share your entire screen</strong>Choose that monitor in your meeting app.</div>
+  </div>
+  <footer><span>Prototype · Chrome or Edge desktop</span><span>Local camera processing · No uploads · No recording</span></footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const storageKey = 'camera-bubble.preferences.v1';
+  const defaults = {cameraId:'',borderColor:'#ffffff',borderWidth:3,locked:false,width:320,height:320};
+  let saved = {};
+  try { saved=JSON.parse(localStorage.getItem(storageKey)||'{}') || {}; } catch {}
+  const clamp=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.min(max,Math.max(min,Math.round(Number(v)))):fallback;
+  const prefs = {
+    cameraId: typeof saved.cameraId==='string'?saved.cameraId:defaults.cameraId,
+    borderColor: /^#[0-9a-f]{6}$/i.test(saved.borderColor||'')?saved.borderColor:defaults.borderColor,
+    borderWidth: clamp(saved.borderWidth??3,0,12,3),
+    locked: saved.locked===true,
+    width: clamp(saved.width??320,180,900,320),
+    height: clamp(saved.height??320,180,900,320)
+  };
+  let pipWindow=null, pipVideo=null, stream=null, generation=0, opening=false, resizeTimer=null;
+  let cameraLabelsKnown=false;
+  function persist(){
+    try{localStorage.setItem(storageKey, JSON.stringify(prefs));} catch{}
+  }
+  function setMessage(msg='',tone='info'){
+    const el=$('message');el.textContent=msg;el.dataset.tone=tone;el.hidden=!msg;
+  }
+  function state(name,label){
+    $('status').dataset.state=name;$('statusText').textContent=label;
+    $('launch').dataset.live=String(name==='live');
+    $('launchText').textContent=name==='live'?'Close overlay':name==='opening'?'Opening camera…':'Launch overlay';
+    $('launch').disabled=name==='opening'||!isSupported();
+    $('camera').disabled=name==='opening'||name==='live';
+  }
+  function isSupported(){
+    return !!(window.isSecureContext && window.documentPictureInPicture?.requestWindow && navigator.mediaDevices?.getUserMedia);
+  }
+  function applyAppearance(){
+    const roots=[document.documentElement];
+    if(pipWindow&&!pipWindow.closed)roots.push(pipWindow.document.documentElement);
+    for(const root of roots){
+      root.style.setProperty('--bubble-border',prefs.borderColor);
+      root.style.setProperty('--bubble-width',prefs.borderWidth+'px');
+    }
+    $('borderColor').value=prefs.borderColor;
+    $('borderWidth').value=String(prefs.borderWidth);
+    $('borderValue').textContent=prefs.borderWidth+' px';
+    $('lock').checked=prefs.locked;
+    for(const btn of $('swatches').querySelectorAll('[data-color]'))btn.setAttribute('aria-pressed',String(btn.dataset.color===prefs.borderColor));
+    if(pipWindow&&!pipWindow.closed)pipWindow.document.body.dataset.locked=String(prefs.locked);
+    persist();
+  }
+  async function listCameras(){
+    if(!navigator.mediaDevices?.enumerateDevices)return;
+    try{
+      const all=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+      cameraLabelsKnown=all.some(d=>d.label);
+      const select=$('camera');
+      const frag=document.createDocumentFragment();
+      frag.append(new Option('System default camera',''));
+      const seen=new Set();
+      let n=0;
+      for(const device of all){
+        if(!device.deviceId||device.deviceId==='default'||seen.has(device.deviceId))continue;
+        seen.add(device.deviceId);n++;
+        frag.append(new Option(device.label||'Camera '+n,device.deviceId));
+      }
+      // A saved camera ID may be hidden until browser permission is granted.
+      if(prefs.cameraId && !seen.has(prefs.cameraId)){
+        if(!cameraLabelsKnown || opening || stream){
+          frag.append(new Option('Previously selected camera',prefs.cameraId));
+        } else {
+          prefs.cameraId='';persist();
+        }
+      }
+      select.replaceChildren(frag);select.value=prefs.cameraId;
+    }catch{ /* Default camera remains available if enumeration is restricted. */ }
+  }
+  function updateDimensions(win){
+    if(!win||win.closed||win!==pipWindow)return;
+    if(win.innerWidth>0&&win.innerHeight>0){
+      prefs.width=clamp(win.innerWidth,180,900,320);
+      prefs.height=clamp(win.innerHeight,180,900,320);
+      persist();
+    }
+  }
+  function releaseCamera(){
+    if(stream){for(const track of stream.getTracks())track.stop();stream=null;}
+    $('preview').srcObject=null;$('previewCircle').dataset.live='false';
+    if(pipVideo)pipVideo.srcObject=null;
+  }
+  function closeOverlay(message='',tone='info'){
+    generation++;opening=false;clearTimeout(resizeTimer);
+    const win=pipWindow;
+    if(win&&!win.closed)updateDimensions(win);
+    // Clear references before close, so pagehide cannot affect a newer session.
+    releaseCamera();pipWindow=null;pipVideo=null;
+    if(win&&!win.closed)win.close();
+    state(tone==='error'?'error':'idle',tone==='error'?'Camera unavailable':'Camera off');
+    if(message)setMessage(message,tone);else setMessage();
+    listCameras();
+  }
+  function formatError(error){
+    if(error?.name==='NotAllowedError'||error?.name==='PermissionDeniedError')return 'Camera access was denied. Allow camera access in the browser and try again.';
+    if(error?.name==='NotReadableError'||error?.name==='TrackStartError'||error?.name==='AbortError')return 'The camera could not be opened. It may be busy or unavailable. Your meeting application has not been changed; try another webcam or close the overlay and retry.';
+    if(error?.name==='NotFoundError')return 'No available webcam was found. Connect a webcam and try again.';
+    if(error?.name==='OverconstrainedError')return 'The selected webcam is unavailable. Choose the system default camera or another webcam, then retry.';
+    if(error?.name==='SecurityError')return 'The browser blocked camera access. Open this page directly in an up-to-date desktop Chrome or Edge browser.';
+    return 'Unable to launch the overlay. '+(error?.message||'Please try again.');
+  }
+  function buildFloatingWindow(win){
+    const doc=win.document;doc.title='Camera Bubble';
+    const style=doc.createElement('style');
+    style.textContent=`
+      *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;color:#f4f6f8;font:14px/1.3 "Segoe UI",system-ui,sans-serif;background:#10151c}
+      :root{--bubble-border:#fff;--bubble-width:3px}
+      body{display:grid;place-items:center;position:relative}
+      .bubble{position:relative;width:min(calc(100vw - 16px),calc(100vh - 16px));aspect-ratio:1;border-radius:50%;border:var(--bubble-width) solid var(--bubble-border);overflow:hidden;background:#202b38;display:grid;place-items:center}
+      video{width:100%;height:100%;object-fit:cover;position:absolute;display:none}
+      body[data-live=true] video{display:block}body[data-live=true] .waiting{display:none}
+      .waiting{text-align:center;padding:15px;color:#c5ceda;font-size:13px}
+      .tools{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:5px;align-items:center;background:#10151ce8;padding:5px;border:1px solid #ffffff30;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .12s;z-index:2}
+      body:not([data-locked=true]):hover .tools,body:not([data-locked=true]):focus-within .tools{opacity:1;pointer-events:auto}
+      body[data-locked=true] .tools{display:none}
+      button{background:#263240;color:#fff;border:1px solid #ffffff22;border-radius:6px;font:inherit;cursor:pointer;padding:5px 10px;white-space:nowrap}
+      button:focus-visible{outline:2px solid #a6d7ff;outline-offset:2px}
+    `;
+    doc.head.append(style);
+    const bubble=doc.createElement('div');bubble.className='bubble';
+    const video=doc.createElement('video');video.autoplay=true;video.muted=true;video.playsInline=true;
+    const wait=doc.createElement('span');wait.className='waiting';wait.textContent='Starting camera…';
+    bubble.append(video,wait);
+    const toolbar=doc.createElement('div');toolbar.className='tools';
+    const lock=doc.createElement('button');lock.type='button';lock.textContent='Lock';lock.title='Hide hovering controls; unlock from the main page';
+    lock.onclick=()=>{prefs.locked=true;applyAppearance();};
+    const close=doc.createElement('button');close.type='button';close.textContent='Close';close.onclick=()=>closeOverlay();
+    toolbar.append(lock,close);
+    doc.body.replaceChildren(bubble,toolbar);doc.body.dataset.live='false';
+    pipVideo=video;applyAppearance();
+    win.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>updateDimensions(win),180);});
+    win.addEventListener('pagehide',()=>{
+      if(pipWindow!==win)return;
+      closeOverlay();
+    },{once:true});
+  }
+  async function launchOverlay(){
+    if(opening||pipWindow)return;
+    if(!isSupported()){
+      setMessage('Open this file directly in a recent desktop Chrome or Edge browser. The browser must support Document Picture-in-Picture and camera access.','error');return;
+    }
+    setMessage();opening=true;const session=++generation;state('opening','Opening camera');
+    try{
+      // Request the pop-out directly inside the click gesture, before asking for camera permission.
+      const win=await window.documentPictureInPicture.requestWindow({width:prefs.width,height:prefs.height});
+      if(session!==generation){win.close();return;}
+      if(win.closed)throw new Error('The floating window was closed.');
+      pipWindow=win;buildFloatingWindow(win);
+      const cameraConstraints=prefs.cameraId?{deviceId:{exact:prefs.cameraId}}:{};
+      const capture=await navigator.mediaDevices.getUserMedia({video:cameraConstraints,audio:false});
+      if(session!==generation||!pipWindow||pipWindow.closed){capture.getTracks().forEach(t=>t.stop());return;}
+      stream=capture;
+      const track=capture.getVideoTracks()[0];
+      if(!track)throw new Error('No video track was returned.');
+      track.addEventListener('ended',()=>{if(session===generation)closeOverlay('The webcam was disconnected or camera access ended. Reconnect it and launch the overlay again.','error');},{once:true});
+      $('preview').srcObject=capture;pipVideo.srcObject=capture;
+      await Promise.all([$('preview').play(),pipVideo.play()]);
+      if(session!==generation)return;
+      $('previewCircle').dataset.live='true';win.document.body.dataset.live='true';
+      updateDimensions(win);
+      opening=false;state('live','Overlay live');listCameras();
+    }catch(error){
+      if(session!==generation)return;
+      closeOverlay(formatError(error),'error');
+    }
+  }
+  $('launch').addEventListener('click',()=>pipWindow?closeOverlay():launchOverlay());
+  $('camera').addEventListener('change',e=>{prefs.cameraId=e.target.value;persist();});
+  $('borderColor').addEventListener('input',e=>{prefs.borderColor=e.target.value.toLowerCase();applyAppearance();});
+  $('swatches').addEventListener('click',e=>{const btn=e.target.closest('[data-color]');if(btn){prefs.borderColor=btn.dataset.color;applyAppearance();}});
+  $('borderWidth').addEventListener('input',e=>{prefs.borderWidth=clamp(e.target.value,0,12,3);applyAppearance();});
+  $('lock').addEventListener('change',e=>{prefs.locked=e.target.checked;applyAppearance();});
+  navigator.mediaDevices?.addEventListener?.('devicechange',listCameras);
+  window.addEventListener('pagehide',()=>{generation++; if(pipWindow&&!pipWindow.closed){updateDimensions(pipWindow);pipWindow.close();}releaseCamera();});
+  applyAppearance();listCameras();
+  if(isSupported())state('idle','Camera off');
+  else{
+    state('error','Browser unsupported');
+    setMessage('This prototype needs a recent desktop Chrome or Edge browser with Document Picture-in-Picture. Download and open the HTML file directly rather than using an embedded preview.','error');
+  }
+})();
+</script>
+</body>
+</html>
